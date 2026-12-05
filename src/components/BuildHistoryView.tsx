@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase.ts';
+import { pollBuildStatusFromGithubInBrowser } from '../lib/githubClient.ts';
 import { t } from '../lib/i18n.ts';
 import type {
   AppProject,
@@ -46,30 +47,24 @@ export function BuildHistoryView({
   const [keyApp, setKeyApp] = useState<AppProject | null>(null);
 
   const handleRefreshStatus = async (build: BuildRecord) => {
-    if (!profile?.encryptedGithubPat || !profile?.githubUsername) return;
+    const uid = auth.currentUser?.uid;
+    if (!uid || !profile?.encryptedGithubPat || !profile?.githubUsername) return;
     setPollingId(build.buildId);
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch(`/api/builds/status/${build.buildId}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          encryptedGithubPat: profile.encryptedGithubPat,
-          githubUsername: profile.githubUsername,
-          githubRepoName: profile.githubRepoName || 'AppForgeCloud',
-        }),
+      const data = await pollBuildStatusFromGithubInBrowser({
+        uid,
+        buildId: build.buildId,
+        encryptedGithubPat: profile.encryptedGithubPat,
+        githubUsername: profile.githubUsername,
+        githubRepoName: profile.githubRepoName || 'AppForgeCloud',
       });
-      const data = await res.json();
       if (Array.isArray(data.steps) && data.steps.length > 0) {
         setStepsByBuildId((prev) => ({
           ...prev,
           [build.buildId]: data.steps as WorkflowStepStatus[],
         }));
       }
-      if (!res.ok || !data.configured || !data.found) return;
+      if (!data.configured || !data.found) return;
 
       const nextStatus: BuildRecord['status'] = data.status || build.status;
       if (build.status !== 'success' && build.status !== 'failed') {

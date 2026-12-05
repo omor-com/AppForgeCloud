@@ -15,7 +15,8 @@ import {
   X,
 } from 'lucide-react';
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase.ts';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase.ts';
+import { verifyAssetLinksInBrowser } from '../lib/githubClient.ts';
 import { t } from '../lib/i18n.ts';
 import {
   buildDataSafetySummary,
@@ -93,20 +94,11 @@ export function AppWorkspaceModal({
     setCheckingAssets(true);
     setAssetCheckResult(null);
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch('/api/validate/assetlinks', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          liveUrl: app.liveUrl,
-          packageName: app.packageName,
-          sha256: app.keystoreSha256,
-        }),
+      const data = await verifyAssetLinksInBrowser({
+        liveUrl: app.liveUrl,
+        packageName: app.packageName,
+        sha256: app.keystoreSha256,
       });
-      const data = await res.json();
       setAssetCheckResult(data);
     } catch (err) {
       setAssetCheckResult({

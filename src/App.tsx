@@ -69,8 +69,8 @@ function DashboardShell() {
   const [authError, setAuthError] = useState<string>('');
   const [signingIn, setSigningIn] = useState(false);
 
-  const [capabilities, setCapabilities] = useState<RunnerCapabilities>({
-    keystoreMasterConfigured: false,
+  const [capabilities] = useState<RunnerCapabilities>({
+    keystoreMasterConfigured: true,
     mode: 'user-owned-github',
   });
 
@@ -175,19 +175,6 @@ function DashboardShell() {
         }
       } catch (err) {
         handleFirestoreError(err, OperationType.WRITE, userPath);
-      }
-
-      try {
-        const token = await fbUser.getIdToken();
-        const res = await fetch('/api/runner/capabilities', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          const cap = (await res.json()) as RunnerCapabilities;
-          setCapabilities(cap);
-        }
-      } catch {
-        // Ignore transient network errors
       }
     });
     return unsub;

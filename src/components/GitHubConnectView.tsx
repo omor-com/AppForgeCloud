@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase.ts';
+import { generateBuilderRepoBlob } from '../lib/githubBuilderKit.ts';
+import { checkGithubHealthInBrowser, connectGithubInBrowser } from '../lib/githubClient.ts';
 import { t } from '../lib/i18n.ts';
 import type { LanguageCode, RepoVisibility, RunnerCapabilities, UserProfile } from '../lib/types.ts';
 import { DonateButton } from './DonateButton.tsx';
@@ -64,22 +66,13 @@ export function GitHubConnectView({ lang, profile, capabilities }: GitHubConnect
     setStatusMsg(null);
 
     try {
-      const token = await auth.currentUser!.getIdToken();
-      const res = await fetch('/api/github/connect', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          pat: trimmedPat,
-          encryptedGithubPat: trimmedPat ? '' : profile?.encryptedGithubPat || '',
-          visibility,
-          createNow,
-        }),
+      const data = await connectGithubInBrowser({
+        uid,
+        pat: trimmedPat,
+        encryptedGithubPat: trimmedPat ? '' : profile?.encryptedGithubPat || '',
+        visibility,
+        createNow,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'GitHub connection failed');
 
       try {
         await updateDoc(doc(db, 'users', uid), {
@@ -126,23 +119,16 @@ export function GitHubConnectView({ lang, profile, capabilities }: GitHubConnect
   };
 
   const handleCheckHealth = async () => {
-    if (!profile?.encryptedGithubPat) return;
+    const uid = auth.currentUser?.uid;
+    if (!uid || !profile?.encryptedGithubPat) return;
     setCheckingHealth(true);
     setHealthResult(null);
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch('/api/github/health', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          encryptedGithubPat: profile.encryptedGithubPat,
-          githubRepoName: profile.githubRepoName || 'AppForgeCloud',
-        }),
+      const data = await checkGithubHealthInBrowser({
+        uid,
+        encryptedGithubPat: profile.encryptedGithubPat,
+        githubRepoName: profile.githubRepoName || 'AppForgeCloud',
       });
-      const data = await res.json();
       setHealthResult(data);
     } finally {
       setCheckingHealth(false);
@@ -152,12 +138,7 @@ export function GitHubConnectView({ lang, profile, capabilities }: GitHubConnect
   const handleDownloadKit = async () => {
     setDownloading(true);
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch('/api/kit/download', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) throw new Error('Download failed');
-      const blob = await res.blob();
+      const blob = await generateBuilderRepoBlob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -270,14 +251,16 @@ export function GitHubConnectView({ lang, profile, capabilities }: GitHubConnect
             <Lock className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>
               {capabilities.keystoreMasterConfigured
-                ? 'AES-256-GCM Persistent Vault Active'
-                : 'AES-256-GCM Runtime Encryption Active'}
+                ? lang === 'bn'
+                  ? 'Web Crypto AES-256-GCM সার্ভারবিহীন ভল্ট সক্রিয়'
+                  : 'Zero-Server Web Crypto AES-256-GCM Vault Active'
+                : 'AES-256-GCM Browser Encryption Active'}
             </span>
           </div>
           <p className="text-xs text-slate-400 leading-relaxed">
             {lang === 'bn'
-              ? 'একবার Classic PAT দিলে এনক্রিপ্টেড অবস্থায় আপনার অ্যাকাউন্টে সেভ থাকবে। আপনাকে ম্যানুয়ালি কোনো রিপো তৈরি করতে হবে না।'
-              : 'Connect your Classic PAT once — it stays AES-256-GCM encrypted. No manual GitHub repo creation needed.'}
+              ? 'কোনো মধ্যবর্তী সার্ভার ছাড়াই আপনার ব্রাউজারে AES-256-GCM দিয়ে টোকেন এনক্রিপ্ট হয়ে সেভ থাকে। প্রথম বিল্ডেই স্বয়ংক্রিয়ভাবে প্রাইভেট AppForgeCloud রিপো তৈরি হবে।'
+              : 'Your Classic PAT is AES-256-GCM encrypted directly in your browser with zero backend proxy. Your private AppForgeCloud repo is created automatically on first build.'}
           </p>
         </div>
       </div>

@@ -19,7 +19,15 @@ import {
   XCircle,
 } from 'lucide-react';
 import { doc, increment, serverTimestamp, writeBatch } from 'firebase/firestore';
+import {
+  generatePkcs12KeystoreInBrowser,
+  importKeystoreInBrowser,
+} from '../lib/clientCrypto.ts';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase.ts';
+import {
+  dispatchBuildToGithubInBrowser,
+  validateLiveUrlInBrowser,
+} from '../lib/githubClient.ts';
 import { t } from '../lib/i18n.ts';
 import {
   evaluatePlayPolicy,
@@ -325,21 +333,14 @@ export function BuildStudio({
     setGeneratingKeystore(true);
     setBannerMsg(null);
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch('/api/keystore/generate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          packageName: packageName.trim(),
-          appName: appName.trim() || 'AppForge App',
-          alias: 'release-key',
-        }),
+      const uid = auth.currentUser?.uid;
+      if (!uid) throw new Error('Please sign in first.');
+      const data = await generatePkcs12KeystoreInBrowser({
+        uid,
+        packageName: packageName.trim(),
+        appName: appName.trim() || 'AppForge App',
+        alias: 'release-key',
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Keystore generation failed');
       setKeystoreMode('auto');
       setKeystoreAlias(data.alias);
       setKeystoreSha1(data.sha1);
@@ -387,30 +388,18 @@ export function BuildStudio({
     setGeneratingKeystore(true);
     setBannerMsg(null);
     try {
+      const uid = auth.currentUser?.uid;
+      if (!uid) throw new Error('Please sign in first.');
       const buf = await customKsFile.arrayBuffer();
       const bytes = new Uint8Array(buf);
-      let binary = '';
-      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-      const keystoreBase64 = btoa(binary);
-
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch('/api/keystore/import', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          packageName: packageName.trim(),
-          format: customKsFormat,
-          alias: customKsAlias.trim(),
-          storePassword: customKsStorePass,
-          keyPassword: customKsKeyPass || customKsStorePass,
-          keystoreBase64,
-        }),
+      const data = await importKeystoreInBrowser({
+        uid,
+        format: customKsFormat,
+        alias: customKsAlias.trim(),
+        storePassword: customKsStorePass,
+        keyPassword: customKsKeyPass || customKsStorePass,
+        rawBytes: bytes,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Keystore import failed');
       setKeystoreMode('custom');
       setKeystoreAlias(data.alias);
       setKeystoreSha1(data.sha1);
@@ -437,20 +426,11 @@ export function BuildStudio({
     setVerifyingUrl(true);
     setUrlProbeResult(null);
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch('/api/validate/live-url', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          liveUrl: liveUrl.trim(),
-          packageName: packageName.trim(),
-          sha256: keystoreSha256,
-        }),
+      const data = await validateLiveUrlInBrowser({
+        liveUrl: liveUrl.trim(),
+        packageName: packageName.trim(),
+        sha256: keystoreSha256,
       });
-      const data = await res.json();
       setUrlProbeResult(data);
     } catch (err) {
       setUrlProbeResult({
@@ -637,27 +617,11 @@ export function BuildStudio({
 
     const buildId = makeSafeId('bld');
     try {
-      let zipBase64 = '';
-      if (zipFile && sourceMode !== 'live-url') {
-        const buf = await zipFile.arrayBuffer();
-        const bytes = new Uint8Array(buf);
-        let binary = '';
-        const chunk = 0x8000;
-        for (let i = 0; i < bytes.length; i += chunk) {
-          binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-        }
-        zipBase64 = btoa(binary);
-      }
-
       const repoName = profile.githubRepoName || 'AppForgeCloud';
-      const token = await auth.currentUser!.getIdToken();
-      const dispatchRes = await fetch('/api/builds/dispatch', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
+      const dispatchData = await dispatchBuildToGithubInBrowser({
+        uid,
+        zipFile: sourceMode !== 'live-url' ? zipFile : null,
+        payload: {
           appId,
           buildId,
           packageName: packageName.trim(),
@@ -696,19 +660,13 @@ export function BuildStudio({
           keystoreSha1,
           keystoreSha256,
           encryptedKeystore,
-          zipBase64,
           releaseNotes: releaseNotes.trim().slice(0, 480),
           encryptedGithubPat: profile.encryptedGithubPat || '',
           githubUsername: profile.githubUsername || '',
           githubRepoName: repoName,
           githubRepoVisibility: profile.githubRepoVisibility || 'private',
-        }),
+        },
       });
-
-      const dispatchData = await dispatchRes.json();
-      if (!dispatchRes.ok) {
-        throw new Error(dispatchData.error || 'Dispatch error');
-      }
 
       const mode: 'github-actions' | 'preflight-local' =
         dispatchData.mode === 'github-actions' ? 'github-actions' : 'preflight-local';

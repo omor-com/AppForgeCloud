@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Download, KeyRound, ShieldAlert, X } from 'lucide-react';
+import { revealKeystoreInBrowser } from '../lib/clientCrypto.ts';
 import { auth } from '../lib/firebase.ts';
 import { t } from '../lib/i18n.ts';
 import type { LanguageCode, RevealedKeystoreDetails } from '../lib/types.ts';
@@ -31,21 +32,14 @@ export function SigningKeyModal({
       setLoading(true);
       setErrorMsg('');
       try {
-        const token = await auth.currentUser?.getIdToken();
-        const res = await fetch('/api/keystore/reveal', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            packageName,
-            encryptedKeystore,
-          }),
+        const uid = auth.currentUser?.uid;
+        if (!uid) throw new Error('Authentication required');
+        const data = await revealKeystoreInBrowser({
+          uid,
+          packageName,
+          encryptedKeystore,
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Unable to reveal signing key');
-        if (active) setDetails(data as RevealedKeystoreDetails);
+        if (active) setDetails(data);
       } catch (err) {
         if (active) {
           setErrorMsg(err instanceof Error ? err.message : 'Failed to decrypt signing key');
