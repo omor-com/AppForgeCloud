@@ -1,0 +1,327 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'emilia.tan2036@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidPackageName(pkg) {
+      return pkg is string && pkg.size() >= 3 && pkg.size() <= 120 &&
+             pkg.matches('^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$');
+    }
+
+    function isAllowedPermissionList(perms) {
+      return perms is list &&
+             perms.size() >= 1 &&
+             perms.size() <= 20 &&
+             perms[0] is string &&
+             perms.hasOnly([
+               'INTERNET',
+               'ACCESS_NETWORK_STATE',
+               'CAMERA',
+               'RECORD_AUDIO',
+               'ACCESS_FINE_LOCATION',
+               'ACCESS_COARSE_LOCATION',
+               'POST_NOTIFICATIONS',
+               'READ_MEDIA_IMAGES',
+               'WRITE_EXTERNAL_STORAGE',
+               'VIBRATE',
+               'WAKE_LOCK',
+               'RECEIVE_BOOT_COMPLETED'
+             ]);
+    }
+
+    function isAllowedBuildOutputs(outputs) {
+      return outputs is list &&
+             outputs.size() >= 1 &&
+             outputs.size() <= 3 &&
+             outputs[0] is string &&
+             outputs.hasOnly(['apk', 'aab', 'listing']);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+               'uid', 'email', 'displayName', 'plan', 'totalBuildsCount',
+               'preferredLanguage', 'githubConnected', 'githubUsername',
+               'githubRepoName', 'githubRepoVisibility', 'encryptedGithubPat',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'uid', 'email', 'displayName', 'plan', 'totalBuildsCount',
+               'preferredLanguage', 'githubConnected', 'githubUsername',
+               'githubRepoName', 'githubRepoVisibility', 'encryptedGithubPat',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.uid is string && data.uid == userId && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.plan in ['free', 'unlimited'] &&
+             data.totalBuildsCount is number && data.totalBuildsCount >= 0 && data.totalBuildsCount <= 1000000 &&
+             data.preferredLanguage in ['bn', 'en'] &&
+             data.githubConnected is bool &&
+             data.githubUsername is string && data.githubUsername.size() <= 100 &&
+             data.githubRepoName is string && data.githubRepoName.size() <= 100 &&
+             data.githubRepoVisibility in ['private', 'public'] &&
+             data.encryptedGithubPat is string && data.encryptedGithubPat.size() <= 4096 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidAppProject(data, appId) {
+      return data.keys().hasAll([
+               'appId', 'ownerUid', 'packageName', 'sourceMode', 'webEngine',
+               'appName', 'liveUrl', 'versionCode', 'versionName', 'minSdk',
+               'targetSdk', 'compileSdk', 'orientation', 'fullscreen',
+               'deepLinkDomain', 'enablePullToRefresh', 'enableOfflineFallback',
+               'enableFileUploads', 'permissions', 'admobAppId', 'admobBannerId',
+               'admobInterstitialId', 'enableTestAds', 'buildOutputs',
+               'iconBgColor', 'iconText', 'splashBgColor', 'logoDataUrl',
+               'keystoreMode', 'keystoreAlias', 'keystoreSha1', 'keystoreSha256',
+               'encryptedKeystore', 'latestBuildStatus', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'appId', 'ownerUid', 'packageName', 'sourceMode', 'webEngine',
+               'appName', 'liveUrl', 'versionCode', 'versionName', 'minSdk',
+               'targetSdk', 'compileSdk', 'orientation', 'fullscreen',
+               'deepLinkDomain', 'enablePullToRefresh', 'enableOfflineFallback',
+               'enableFileUploads', 'permissions', 'admobAppId', 'admobBannerId',
+               'admobInterstitialId', 'enableTestAds', 'buildOutputs',
+               'iconBgColor', 'iconText', 'splashBgColor', 'logoDataUrl',
+               'keystoreMode', 'keystoreAlias', 'keystoreSha1', 'keystoreSha256',
+               'encryptedKeystore', 'latestBuildStatus', 'createdAt', 'updatedAt'
+             ]) &&
+             data.appId is string && data.appId == appId &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             isValidPackageName(data.packageName) &&
+             data.sourceMode in ['web-zip', 'live-url', 'native-flutter', 'cross-platform'] &&
+             data.webEngine in ['capacitor', 'webview', 'twa', 'gradle', 'flutter', 'cordova', 'react-native'] &&
+             data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 60 &&
+             data.liveUrl is string && data.liveUrl.size() <= 500 &&
+             data.versionCode is number && data.versionCode >= 1 && data.versionCode <= 2100000000 &&
+             data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 32 &&
+             data.minSdk is number && data.minSdk >= 21 && data.minSdk <= 35 &&
+             data.targetSdk is number && data.targetSdk >= 28 && data.targetSdk <= 36 &&
+             data.compileSdk is number && data.compileSdk >= data.targetSdk && data.compileSdk <= 36 &&
+             data.orientation in ['portrait', 'landscape', 'auto'] &&
+             data.fullscreen is bool &&
+             data.deepLinkDomain is string && data.deepLinkDomain.size() <= 200 &&
+             data.enablePullToRefresh is bool &&
+             data.enableOfflineFallback is bool &&
+             data.enableFileUploads is bool &&
+             isAllowedPermissionList(data.permissions) &&
+             data.admobAppId is string && data.admobAppId.size() <= 80 &&
+             data.admobBannerId is string && data.admobBannerId.size() <= 80 &&
+             data.admobInterstitialId is string && data.admobInterstitialId.size() <= 80 &&
+             data.enableTestAds is bool &&
+             isAllowedBuildOutputs(data.buildOutputs) &&
+             data.iconBgColor is string && data.iconBgColor.size() >= 4 && data.iconBgColor.size() <= 16 &&
+             data.iconText is string && data.iconText.size() >= 1 && data.iconText.size() <= 8 &&
+             data.splashBgColor is string && data.splashBgColor.size() >= 4 && data.splashBgColor.size() <= 16 &&
+             data.logoDataUrl is string && data.logoDataUrl.size() <= 150000 &&
+             data.keystoreMode in ['auto', 'custom'] &&
+             data.keystoreAlias is string && data.keystoreAlias.size() >= 1 && data.keystoreAlias.size() <= 64 &&
+             data.keystoreSha1 is string && data.keystoreSha1.size() >= 10 && data.keystoreSha1.size() <= 128 &&
+             data.keystoreSha256 is string && data.keystoreSha256.size() >= 10 && data.keystoreSha256.size() <= 128 &&
+             data.encryptedKeystore is string && data.encryptedKeystore.size() >= 10 && data.encryptedKeystore.size() <= 32768 &&
+             data.latestBuildStatus in ['draft', 'queued', 'running', 'success', 'failed'] &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidBuildRecord(data, buildId) {
+      return data.keys().hasAll([
+               'buildId', 'appId', 'ownerUid', 'packageName', 'appName',
+               'versionCode', 'versionName', 'minSdk', 'targetSdk', 'compileSdk',
+               'sourceMode', 'webEngine', 'status', 'githubRunId', 'githubRunUrl',
+               'githubRepoUrl', 'keystoreSha1', 'keystoreSha256',
+               'apkUrl', 'aabUrl', 'listingUrl', 'policyScore', 'policySummary',
+               'diagnosisSummary', 'dispatchMode', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'buildId', 'appId', 'ownerUid', 'packageName', 'appName',
+               'versionCode', 'versionName', 'minSdk', 'targetSdk', 'compileSdk',
+               'sourceMode', 'webEngine', 'status', 'githubRunId', 'githubRunUrl',
+               'githubRepoUrl', 'keystoreSha1', 'keystoreSha256',
+               'apkUrl', 'aabUrl', 'listingUrl', 'policyScore', 'policySummary',
+               'diagnosisSummary', 'dispatchMode', 'createdAt', 'updatedAt'
+             ]) &&
+             data.buildId is string && data.buildId == buildId &&
+             isValidId(data.appId) &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             isValidPackageName(data.packageName) &&
+             data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 60 &&
+             data.versionCode is number && data.versionCode >= 1 &&
+             data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 32 &&
+             data.minSdk is number && data.minSdk >= 21 && data.minSdk <= 35 &&
+             data.targetSdk is number && data.targetSdk >= 28 && data.targetSdk <= 36 &&
+             data.compileSdk is number && data.compileSdk >= data.targetSdk && data.compileSdk <= 36 &&
+             data.sourceMode in ['web-zip', 'live-url', 'native-flutter', 'cross-platform'] &&
+             data.webEngine in ['capacitor', 'webview', 'twa', 'gradle', 'flutter', 'cordova', 'react-native'] &&
+             data.status in ['queued', 'running', 'success', 'failed'] &&
+             data.githubRunId is number && data.githubRunId >= 0 &&
+             data.githubRunUrl is string && data.githubRunUrl.size() <= 500 &&
+             data.githubRepoUrl is string && data.githubRepoUrl.size() <= 500 &&
+             data.keystoreSha1 is string && data.keystoreSha1.size() <= 128 &&
+             data.keystoreSha256 is string && data.keystoreSha256.size() <= 128 &&
+             data.apkUrl is string && data.apkUrl.size() <= 500 &&
+             data.aabUrl is string && data.aabUrl.size() <= 500 &&
+             data.listingUrl is string && data.listingUrl.size() <= 500 &&
+             data.policyScore in ['pass', 'warn', 'fail'] &&
+             data.policySummary is string && data.policySummary.size() <= 500 &&
+             data.diagnosisSummary is string && data.diagnosisSummary.size() <= 1000 &&
+             data.dispatchMode in ['github-actions', 'preflight-local'] &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+                    isOwner(userId) &&
+                    isValidUserProfile(incoming(), userId) &&
+                    incoming().plan == 'unlimited' &&
+                    incoming().totalBuildsCount == 0 &&
+                    incoming().createdAt == request.time &&
+                    incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+                    isValidUserProfile(incoming(), userId) &&
+                    incoming().uid == existing().uid &&
+                    incoming().plan == existing().plan &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().updatedAt == request.time && (
+                      isAdmin() || (
+                        isOwner(userId) && (
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'preferredLanguage', 'displayName', 'githubConnected',
+                            'githubUsername', 'githubRepoName', 'githubRepoVisibility',
+                            'encryptedGithubPat', 'updatedAt'
+                          ]) ||
+                          (
+                            incoming().diff(existing()).affectedKeys().hasOnly(['totalBuildsCount', 'updatedAt']) &&
+                            incoming().totalBuildsCount == existing().totalBuildsCount + 1
+                          )
+                        )
+                      )
+                    );
+
+      allow delete: if false;
+    }
+
+    match /apps/{appId} {
+      allow get: if isValidId(appId) && isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(appId) &&
+                    isSignedIn() &&
+                    isValidAppProject(incoming(), appId) &&
+                    incoming().ownerUid == request.auth.uid &&
+                    incoming().createdAt == request.time &&
+                    incoming().updatedAt == request.time;
+
+      allow update: if isValidId(appId) &&
+                    isSignedIn() &&
+                    isValidAppProject(incoming(), appId) &&
+                    incoming().appId == existing().appId &&
+                    incoming().ownerUid == existing().ownerUid &&
+                    incoming().packageName == existing().packageName &&
+                    incoming().keystoreMode == existing().keystoreMode &&
+                    incoming().keystoreAlias == existing().keystoreAlias &&
+                    incoming().keystoreSha1 == existing().keystoreSha1 &&
+                    incoming().keystoreSha256 == existing().keystoreSha256 &&
+                    incoming().encryptedKeystore == existing().encryptedKeystore &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().updatedAt == request.time &&
+                    incoming().versionCode >= existing().versionCode && (
+                      isAdmin() || (
+                        existing().ownerUid == request.auth.uid &&
+                        incoming().diff(existing()).affectedKeys().hasOnly([
+                          'sourceMode', 'webEngine', 'appName', 'liveUrl',
+                          'versionCode', 'versionName', 'minSdk', 'targetSdk',
+                          'compileSdk', 'orientation', 'fullscreen',
+                          'deepLinkDomain', 'enablePullToRefresh', 'enableOfflineFallback',
+                          'enableFileUploads', 'permissions', 'admobAppId',
+                          'admobBannerId', 'admobInterstitialId', 'enableTestAds',
+                          'buildOutputs', 'iconBgColor', 'iconText', 'splashBgColor',
+                          'logoDataUrl', 'latestBuildStatus', 'updatedAt'
+                        ])
+                      )
+                    );
+
+      allow delete: if isValidId(appId) && isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    match /builds/{buildId} {
+      allow get: if isValidId(buildId) && isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(buildId) &&
+                    isSignedIn() &&
+                    isValidBuildRecord(incoming(), buildId) &&
+                    incoming().ownerUid == request.auth.uid &&
+                    incoming().createdAt == request.time &&
+                    incoming().updatedAt == request.time &&
+                    exists(/databases/$(database)/documents/apps/$(incoming().appId)) &&
+                    get(/databases/$(database)/documents/apps/$(incoming().appId)).data.ownerUid == request.auth.uid &&
+                    get(/databases/$(database)/documents/apps/$(incoming().appId)).data.packageName == incoming().packageName;
+
+      allow update: if isValidId(buildId) &&
+                    isSignedIn() &&
+                    isValidBuildRecord(incoming(), buildId) &&
+                    incoming().buildId == existing().buildId &&
+                    incoming().appId == existing().appId &&
+                    incoming().ownerUid == existing().ownerUid &&
+                    incoming().packageName == existing().packageName &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().updatedAt == request.time && (
+                      isAdmin() || (
+                        existing().ownerUid == request.auth.uid &&
+                        !(existing().status in ['success', 'failed']) &&
+                        incoming().diff(existing()).affectedKeys().hasOnly([
+                          'status', 'githubRunId', 'githubRunUrl',
+                          'apkUrl', 'aabUrl', 'listingUrl',
+                          'diagnosisSummary', 'updatedAt'
+                        ])
+                      )
+                    );
+
+      allow delete: if false;
+    }
+
+    match /admins/{adminId} {
+      allow read: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow write: if false;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "AppForge Cloud",
+  "description": "Public SaaS platform to build signed Android APK and AAB packages from Web ZIPs, Live TWA URLs, or Native/Flutter projects via GitHub Actions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

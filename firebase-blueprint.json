@@ -1,0 +1,151 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "SaaS user account profile with encrypted GitHub Classic PAT, AppForgeCloud repo linkage, and unlimited build counter.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "plan": { "type": "string", "enum": ["free", "unlimited"] },
+        "totalBuildsCount": { "type": "number" },
+        "preferredLanguage": { "type": "string", "enum": ["bn", "en"] },
+        "githubConnected": { "type": "boolean" },
+        "githubUsername": { "type": "string", "maxLength": 100 },
+        "githubRepoName": { "type": "string", "maxLength": 100 },
+        "githubRepoVisibility": { "type": "string", "enum": ["private", "public"] },
+        "encryptedGithubPat": { "type": "string", "maxLength": 4096 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "email", "displayName", "plan", "totalBuildsCount",
+        "preferredLanguage", "githubConnected", "githubUsername",
+        "githubRepoName", "githubRepoVisibility", "encryptedGithubPat",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "AppProject": {
+      "title": "AppProject",
+      "description": "Universal Android project configuration with category/pin/archive management, custom logo, offline customizer, AdMob, SDKs, and immutable signing keystore.",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "packageName": { "type": "string", "minLength": 3, "maxLength": 120, "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$" },
+        "sourceMode": { "type": "string", "enum": ["web-zip", "live-url", "native-flutter", "cross-platform"] },
+        "webEngine": { "type": "string", "enum": ["capacitor", "webview", "twa", "gradle", "flutter", "cordova", "react-native"] },
+        "appName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "liveUrl": { "type": "string", "maxLength": 500 },
+        "versionCode": { "type": "number" },
+        "versionName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "minSdk": { "type": "number" },
+        "targetSdk": { "type": "number" },
+        "compileSdk": { "type": "number" },
+        "orientation": { "type": "string", "enum": ["portrait", "landscape", "auto"] },
+        "fullscreen": { "type": "boolean" },
+        "deepLinkDomain": { "type": "string", "maxLength": 200 },
+        "enablePullToRefresh": { "type": "boolean" },
+        "enableOfflineFallback": { "type": "boolean" },
+        "enableFileUploads": { "type": "boolean" },
+        "permissions": { "type": "array" },
+        "admobAppId": { "type": "string", "maxLength": 80 },
+        "admobBannerId": { "type": "string", "maxLength": 80 },
+        "admobInterstitialId": { "type": "string", "maxLength": 80 },
+        "enableTestAds": { "type": "boolean" },
+        "buildOutputs": { "type": "array" },
+        "iconBgColor": { "type": "string", "maxLength": 16 },
+        "iconText": { "type": "string", "maxLength": 8 },
+        "splashBgColor": { "type": "string", "maxLength": 16 },
+        "logoDataUrl": { "type": "string", "maxLength": 150000 },
+        "keystoreMode": { "type": "string", "enum": ["auto", "custom"] },
+        "keystoreAlias": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "keystoreSha1": { "type": "string", "minLength": 10, "maxLength": 128 },
+        "keystoreSha256": { "type": "string", "minLength": 10, "maxLength": 128 },
+        "encryptedKeystore": { "type": "string", "minLength": 10, "maxLength": 32768 },
+        "latestBuildStatus": { "type": "string", "enum": ["draft", "queued", "running", "success", "failed"] },
+        "category": { "type": "string", "maxLength": 32 },
+        "pinned": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "customUrlScheme": { "type": "string", "maxLength": 40 },
+        "statusBarColor": { "type": "string", "maxLength": 16 },
+        "progressBarColor": { "type": "string", "maxLength": 16 },
+        "offlineTitle": { "type": "string", "maxLength": 80 },
+        "offlineMessage": { "type": "string", "maxLength": 200 },
+        "enableInAppUpdate": { "type": "boolean" },
+        "enableBiometricLock": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "appId", "ownerUid", "packageName", "sourceMode", "webEngine",
+        "appName", "liveUrl", "versionCode", "versionName", "minSdk",
+        "targetSdk", "compileSdk", "orientation", "fullscreen",
+        "deepLinkDomain", "enablePullToRefresh", "enableOfflineFallback",
+        "enableFileUploads", "permissions", "admobAppId", "admobBannerId",
+        "admobInterstitialId", "enableTestAds", "buildOutputs",
+        "iconBgColor", "iconText", "splashBgColor", "logoDataUrl",
+        "keystoreMode", "keystoreAlias", "keystoreSha1", "keystoreSha256",
+        "encryptedKeystore", "latestBuildStatus", "createdAt", "updatedAt"
+      ]
+    },
+    "BuildRecord": {
+      "title": "BuildRecord",
+      "description": "Unlimited build execution record inside user AppForgeCloud repository with release notes and terminal state lock.",
+      "type": "object",
+      "properties": {
+        "buildId": { "type": "string", "minLength": 3, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "packageName": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "appName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "versionCode": { "type": "number" },
+        "versionName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "minSdk": { "type": "number" },
+        "targetSdk": { "type": "number" },
+        "compileSdk": { "type": "number" },
+        "sourceMode": { "type": "string", "enum": ["web-zip", "live-url", "native-flutter", "cross-platform"] },
+        "webEngine": { "type": "string", "enum": ["capacitor", "webview", "twa", "gradle", "flutter", "cordova", "react-native"] },
+        "status": { "type": "string", "enum": ["queued", "running", "success", "failed"] },
+        "githubRunId": { "type": "number" },
+        "githubRunUrl": { "type": "string", "maxLength": 500 },
+        "githubRepoUrl": { "type": "string", "maxLength": 500 },
+        "keystoreSha1": { "type": "string", "maxLength": 128 },
+        "keystoreSha256": { "type": "string", "maxLength": 128 },
+        "apkUrl": { "type": "string", "maxLength": 500 },
+        "aabUrl": { "type": "string", "maxLength": 500 },
+        "listingUrl": { "type": "string", "maxLength": 500 },
+        "policyScore": { "type": "string", "enum": ["pass", "warn", "fail"] },
+        "policySummary": { "type": "string", "maxLength": 500 },
+        "diagnosisSummary": { "type": "string", "maxLength": 1000 },
+        "releaseNotes": { "type": "string", "maxLength": 500 },
+        "dispatchMode": { "type": "string", "enum": ["github-actions", "preflight-local"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "buildId", "appId", "ownerUid", "packageName", "appName",
+        "versionCode", "versionName", "minSdk", "targetSdk", "compileSdk",
+        "sourceMode", "webEngine", "status", "githubRunId", "githubRunUrl",
+        "githubRepoUrl", "keystoreSha1", "keystoreSha256",
+        "apkUrl", "aabUrl", "listingUrl", "policyScore", "policySummary",
+        "diagnosisSummary", "dispatchMode", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile with encrypted GitHub Classic PAT, AppForgeCloud repo link, and unlimited build count."
+    },
+    "/apps/{appId}": {
+      "schema": { "$ref": "#/entities/AppProject" },
+      "description": "App configurations with multi-app organization, custom logo, AdMob, SDKs, and immutable packageName + signing keystore."
+    },
+    "/builds/{buildId}": {
+      "schema": { "$ref": "#/entities/BuildRecord" },
+      "description": "Build execution records linked to AppProject and user AppForgeCloud repository."
+    }
+  }
+}
